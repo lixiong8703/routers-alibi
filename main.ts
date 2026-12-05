@@ -87,6 +87,21 @@
  *
  * Champion:   C01 — I overheard your job interview and dropped the call to save you from that company.
  * Runner-up:  C05 — Your boss said "you're hired" and I cut in first — someone had to say it before you got cocky.
+ *
+ * R3 final recheck (2026-12-05, SHORT-REVIEW.md): hard gates all pass, 0
+ * substantive issues. The final is a THIN win — C05 edges C01 on criterion 1
+ * (sharper worst moment: the exact second of "you're hired") and on
+ * criterion 3 (spicier voice: "before you got cocky"), but C01 wins on
+ * criterion 2 (the bigger turn: sabotage reframed as rescue) plus criterion 5
+ * (zero parse cost: no pronoun to resolve, no implied drop) plus the
+ * 82-byte tie-break. Judge-dependence risk, not a build defect: swapping
+ * champions would trade away the clear criterion-2 edge, so C01 stays.
+ *
+ * S-1 Node 22 compatibility basis (no Node 22.x runtime on this machine to
+ * run directly): main.ts uses only node:fs and node:path, has zero external
+ * dependencies, and its only TypeScript syntax is the erasable `as const`
+ * on TURN_ANCHORS / VOICE_ANCHORS — nothing a Node 22.18+ type-stripping
+ * runtime cannot erase. Per kit, Node 22.18+ runs this file directly.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -100,9 +115,26 @@ const ENTRY =
 // silently drop the worst-moment anchor or the turn that won the tournament.
 const MOMENT_ANCHOR = "job interview";
 const TURN_ANCHORS = ["dropped the call", "to save you"] as const;
+// Router-voice anchors (REQ criterion 1 + 3): first-person speaker plus an
+// explicit disconnect action word, so the line can only read as the router
+// itself confessing to the drop — never as a third-party narration.
+const VOICE_ANCHORS = ["I ", "dropped"] as const;
+// Kit hard cap, asserted as its own explicit guard (not folded into a
+// range check): the entry must never exceed 140 characters.
+const MAX_CHARS = 140;
 
 function gate(entry: string): void {
   const chars = [...entry].length;
+  if (chars > MAX_CHARS) {
+    throw new Error(
+      `gate fail: char count ${chars} exceeds hard cap ${MAX_CHARS}`,
+    );
+  }
+  if (!VOICE_ANCHORS.every((anchor) => entry.includes(anchor))) {
+    throw new Error(
+      `gate fail: entry missing router-voice anchors (${VOICE_ANCHORS.join(", ")})`,
+    );
+  }
   if (!entry.includes(MOMENT_ANCHOR)) {
     throw new Error(
       `gate fail: entry missing worst-moment anchor "${MOMENT_ANCHOR}"`,
